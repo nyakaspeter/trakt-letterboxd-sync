@@ -1,0 +1,17 @@
+# For a NAS or home server, such as Synology Container Manager. Open http://<its address>:8080
+services:
+  sync:
+    image: ghcr.io/nyakaspeter/trakt-letterboxd-sync:latest
+    container_name: trakt-letterboxd-sync
+    restart: unless-stopped
+    ports:
+      - "8080:8080" # if 8080 is taken, change the first number
+    environment:
+      # Required. The page controls a browser signed in to your Letterboxd account.
+      # Nothing opens until this is set.
+      APP_PASSWORD: ""
+    volumes:
+      - data:/data
+
+volumes:
+  data:

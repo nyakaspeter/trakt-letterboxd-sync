@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trakt to Letterboxd</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<div class="shell">
+  <aside>
+    <h1>Trakt <span aria-hidden="true">→</span><span class="sr">to</span> Letterboxd</h1>
+
+    <!-- Everything the service reports appears here. The size is fixed, so updates never move the page. -->
+    <section id="status" aria-live="polite">
+      <h2 id="status-title">Loading</h2>
+      <p id="status-text"></p>
+      <div id="track" role="progressbar" aria-label="Progress"><div id="fill"></div></div>
+      <div class="status-foot"><span id="status-count"></span><button id="run"></button></div>
+    </section>
+
+    <section class="accounts">
+      <div class="account"><div><b>Trakt</b><span id="trakt-name"></span></div><button id="trakt-button" class="quiet"></button></div>
+      <div class="account"><div><b>Letterboxd</b><span id="letterboxd-name"></span></div><button id="letterboxd-button" class="quiet"></button></div>
+    </section>
+
+    <button id="open-settings" class="quiet">Settings</button>
+  </aside>
+
+  <main>
+    <section id="past" aria-label="Past watches">
+      <form id="period" class="toolbar">
+        <label>From <input type="date" name="from" required></label>
+        <label>To <input type="date" name="to" required></label>
+        <div class="group" role="group" aria-label="Quick periods">
+          <button type="button" data-days="30">30 days</button><button type="button" data-days="365">1 year</button><button type="button" data-days="all">Everything</button>
+        </div>
+        <button class="primary" id="check">Check period</button>
+      </form>
+      <div class="toolbar results">
+        <div class="group" role="group" aria-label="Show">
+          <button type="button" data-filter="changes" aria-pressed="true">To add <b></b></button><button type="button" data-filter="existing" aria-pressed="false">In Letterboxd <b></b></button><button type="button" data-filter="all" aria-pressed="false">All <b></b></button>
+        </div>
+        <button class="primary" id="import" disabled>Add to Letterboxd</button>
+      </div>
+      <div class="list" tabindex="0" aria-label="Films in this period">
+        <table>
+          <colgroup><col class="c-check"><col class="c-day"><col><col class="c-stars"><col class="c-status"></colgroup>
+          <thead><tr>
+            <th><input type="checkbox" id="select-all" aria-label="Select all"></th><th>Day</th><th>Film</th><th>Rating</th><th>Status</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="empty" id="past-empty"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="trakt-dialog" aria-labelledby="trakt-heading">
+  <h2 id="trakt-heading">Connect Trakt</h2>
+  <p>Enter this code on <a id="trakt-link" target="_blank" rel="noreferrer">Trakt</a>. This window closes by itself once you approve it.</p>
+  <output id="user-code"></output>
+  <p class="error" id="trakt-error" role="alert"></p>
+  <div class="actions"><button id="trakt-cancel">Cancel</button><button class="primary" id="trakt-retry">Get a new code</button></div>
+</dialog>
+
+<dialog id="browser-dialog" aria-labelledby="browser-heading">
+  <div class="dialog-head">
+    <div><h2 id="browser-heading"></h2><p id="browser-text"></p></div>
+    <button id="browser-close"></button>
+  </div>
+  <div id="screen"></div>
+  <form id="type-form">
+    <label for="type-text">Can't paste into the browser? Click a field in it, then paste here:</label>
+    <input type="password" id="type-text" autocomplete="off"><button>Type it in</button>
+  </form>
+</dialog>
+
+<dialog id="activity-dialog" aria-labelledby="activity-heading">
+  <div class="dialog-head">
+    <div><h2 id="activity-heading">Activity</h2><p>Every film this service added, rated or found already logged, latest first.</p></div>
+    <button id="activity-close">Close</button>
+  </div>
+  <div class="list" tabindex="0" aria-label="Recent activity">
+    <table>
+      <colgroup><col class="c-date"><col><col class="c-stars"><col class="c-status"></colgroup>
+      <thead><tr><th>Watched</th><th>Film</th><th>Rating</th><th>Result</th></tr></thead>
+      <tbody id="recent"></tbody>
+    </table>
+    <p class="empty" id="activity-empty"></p>
+  </div>
+</dialog>
+
+<dialog id="settings-dialog" aria-labelledby="settings-heading">
+  <form id="settings">
+    <h2 id="settings-heading">Settings</h2>
+    <label class="check"><input type="checkbox" name="autoSync"><span>Sync new watches automatically</span></label>
+    <label class="field">Check Trakt every <span><input type="number" name="intervalMinutes" min="15" max="1440" required> minutes</span></label>
+    <label class="check"><input type="checkbox" name="syncRatings"><span>Bring over ratings<small>When you rate a film on Trakt, its Letterboxd entry gets the rating too.</small></span></label>
+    <label class="check"><input type="checkbox" name="replaceRatings"><span>Let Trakt replace ratings I set in Letterboxd<small>Off: a rating you gave in Letterboxd always stays.</small></span></label>
+    <label class="check"><input type="checkbox" name="cleanWatchlist"><span>Remove watched films from my Letterboxd watchlist<small>Each film goes once its watch is in your diary.</small></span></label>
+    <label class="field">Same watch if logged within <span><input type="number" name="windowDays" min="0" max="3" required> days</span></label>
+    <label class="field">Time zone <input name="timeZone" list="zones" autocomplete="off" required></label>
+    <datalist id="zones"></datalist>
+    <p class="error" id="settings-error" role="alert"></p>
+    <div class="actions"><div class="links"><button type="button" id="show-browser" class="quiet">Open browser view</button><button type="button" id="open-activity" class="quiet">View activity</button></div><button type="button" id="settings-cancel">Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+<script type="module" src="/app.js"></script>
+</html>

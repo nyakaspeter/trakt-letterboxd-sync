@@ -1,0 +1,21 @@
+services:
+  sync:
+    image: ghcr.io/nyakaspeter/trakt-letterboxd-sync:latest
+    container_name: trakt-letterboxd-sync
+    restart: unless-stopped
+    # Reachable from this machine only. To open it to your network, set APP_PASSWORD
+    # in a .env file next to this one and change the port line to "8080:8080".
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      # Optional: use your own Trakt app instead of the built-in one.
+      TRAKT_CLIENT_ID: ${TRAKT_CLIENT_ID:-}
+      TRAKT_CLIENT_SECRET: ${TRAKT_CLIENT_SECRET:-}
+      # Optional: a URL that gets a plain-text POST when the sync needs you (for example an ntfy.sh topic).
+      NOTIFY_URL: ${NOTIFY_URL:-}
+    volumes:
+      - data:/data
+
+volumes:
+  data:
