@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 // Every test file runs its own container, so the files can run at the same time.
-const IMAGE = 'trakt-letterboxd-sync-e2e';
-const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+export const IMAGE = 'trakt-letterboxd-sync-e2e';
+export const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 export const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 export const films = {
@@ -23,12 +23,12 @@ export const statuses = (s) => Object.fromEntries(
   Object.entries(Object.groupBy(s.preview.items, (i) => i.status)).map(([k, v]) => [k, v.length]),
 );
 
-export async function startService(t, name) {
+export async function startService(t, name, options = []) {
   const container = `tls-e2e-${name}`;
   const run = () => docker(
     'run', '-d', '--name', container, '-p', '127.0.0.1::8080', '-p', '127.0.0.1::443', '--add-host', 'letterboxd.com:127.0.0.1',
     '-v', `${process.env.MOCKS}:/mocks:ro`, '-e', 'NODE_OPTIONS=--import /mocks/mocks.mjs',
-    '-e', 'CHROMIUM_FLAGS=--ignore-certificate-errors', '-e', 'TRAKT_CLIENT_ID=good', '-e', 'TRAKT_CLIENT_SECRET=hidden-secret', IMAGE,
+    '-e', 'CHROMIUM_FLAGS=--ignore-certificate-errors', '-e', 'TRAKT_CLIENT_ID=good', '-e', 'TRAKT_CLIENT_SECRET=hidden-secret', ...options, IMAGE,
   );
   run();
   t.after(() => docker('rm', '-fv', container));
@@ -72,6 +72,11 @@ export async function startService(t, name) {
     docker('restart', container);
     await ready();
   };
+  const kill = async () => {
+    docker('kill', container);
+    docker('start', container);
+    await ready();
+  };
   await ready();
-  return Object.assign(service, { act, state, mock, until, job, connect, restart });
+  return Object.assign(service, { act, state, mock, until, job, connect, restart, kill });
 }

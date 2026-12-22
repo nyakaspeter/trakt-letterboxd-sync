@@ -15,15 +15,17 @@ let socket = null;
 let nextId = 1;
 const pending = new Map();
 
-function supervise(command, args, options = {}) {
-  const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'ignore'], ...options });
+/** Keep a program running. `leftovers` are files that a killed run leaves behind and that would stop the next one. */
+function supervise(command, args, leftovers, env = process.env) {
+  for (const file of leftovers) rmSync(file, { force: true });
+  const child = spawn(command, args, { stdio: 'ignore', env });
   children.add(child);
   child.on('error', (error) => console.error(`${command}: ${error.message}`));
   child.on('close', (code) => {
     children.delete(child);
     if (stopping) return;
     console.error(`${command} exited (${code}), restarting`);
-    setTimeout(() => supervise(command, args, options), 2000);
+    setTimeout(() => supervise(command, args, leftovers, env), 2000);
   });
 }
 
@@ -42,8 +44,6 @@ function prepareBridge() {
 
 function startChromium() {
   mkdirSync(PROFILE, { recursive: true });
-  // Left over when a container is replaced. Chromium would refuse to open the profile.
-  for (const name of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) rmSync(join(PROFILE, name), { force: true });
   supervise('chromium', [
     `--user-data-dir=${PROFILE}`,
     `--load-extension=${prepareBridge()}`,
@@ -53,7 +53,7 @@ function startChromium() {
     '--window-position=0,0', '--window-size=1280,860',
     ...(process.env.CHROMIUM_FLAGS?.split(' ') ?? []),
     'about:blank',
-  ], { env: { ...process.env, DISPLAY: ':1' } });
+  ], ['SingletonLock', 'SingletonCookie', 'SingletonSocket'].map((name) => join(PROFILE, name)), { ...process.env, DISPLAY: ':1' });
 }
 
 export function startBrowser() {
@@ -77,7 +77,8 @@ export function startBrowser() {
     });
     return undefined;
   });
-  supervise('Xvnc', [':1', '-geometry', '1280x860', '-depth', '24', '-SecurityTypes', 'None', '-localhost', '-rfbport', '5901']);
+  supervise('Xvnc', [':1', '-geometry', '1280x860', '-depth', '24', '-SecurityTypes', 'None', '-localhost', '-rfbport', '5901'],
+    ['/tmp/.X1-lock', '/tmp/.X11-unix/X1']);
   setTimeout(startChromium, 1500);
 }
 

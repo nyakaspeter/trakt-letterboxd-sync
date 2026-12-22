@@ -11,15 +11,14 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=modules /app/node_modules node_modules
-COPY package.json ./
+COPY package.json entrypoint.sh ./
 COPY server server
 COPY bridge bridge
 COPY web web
 RUN mkdir /data && chown node:node /data
 ENV DATA_DIR=/data NODE_ENV=production
-USER node
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:8080/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-ENTRYPOINT ["tini", "--"]
+ENTRYPOINT ["tini", "--", "/app/entrypoint.sh"]
 CMD ["node", "server/index.js"]
