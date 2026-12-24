@@ -139,10 +139,10 @@ const csv = (header, rows) => (
   `${[header, ...rows.map((row) => row.map((v) => csvField(String(v ?? ''))).join(','))].join('\n')}\n`
 );
 
-/** New diary entries. `ratings` maps a play to its 1-10 rating. */
+/** New diary entries. `ratings` maps a play to its 1-10 rating. Without any, the column is left out. */
 export const newEntriesCsv = (plays, ratings) => csv(
-  'tmdbID,imdbID,Title,Year,WatchedDate,Rewatch,Rating10',
-  plays.map((p) => [p.tmdb, p.imdb, p.title, p.year, p.date, p.rewatch, ratings.get(p)]),
+  `tmdbID,imdbID,Title,Year,WatchedDate,Rewatch${ratings.size ? ',Rating10' : ''}`,
+  plays.map((p) => [p.tmdb, p.imdb, p.title, p.year, p.date, p.rewatch, ...(ratings.size ? [ratings.get(p)] : [])]),
 );
 
 /** Ratings for existing entries, found by film and date. No Rewatch column, so that flag stays as it is. */

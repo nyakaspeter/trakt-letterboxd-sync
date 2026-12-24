@@ -55,6 +55,22 @@ test('ratings', async (t) => {
   assert.deepEqual(after.filter((e) => e.slug === 'film-102').map((e) => e.rating).sort(), [10, 9]);
   assert.equal(after.length, count + 1);
 
+  // Watched now, rated later: added unrated at once, then the same entry gets the rating.
+  await mock({ history: [watch(104, now), ...(await mock()).history] });
+  s = await job('syncNow');
+  assert.deepEqual([s.lastSync.added, s.lastSync.failed], [1, 0], JSON.stringify(s.job));
+  await mock({ ratings: [rate(104, 8), rate(102, 10), rate(100, 6)] });
+  s = await job('syncNow');
+  assert.deepEqual([s.lastSync.added, s.lastSync.rated], [0, 1], JSON.stringify(s.job));
+  assert.deepEqual((await mock()).diary.filter((e) => e.slug === 'film-104').map((e) => e.rating), [8]);
+
+  // A rated and an unrated new watch in one run.
+  await mock({ history: [watch(105, now), watch(106, now), ...(await mock()).history], ratings: [rate(105, 7), rate(104, 8), rate(102, 10), rate(100, 6)] });
+  s = await job('syncNow');
+  assert.deepEqual([s.lastSync.added, s.lastSync.failed], [2, 0], JSON.stringify(s.job));
+  const pair = (await mock()).diary.filter((e) => /film-10[56]/.test(e.slug)).map((e) => [e.slug, e.rating]);
+  assert.deepEqual(Object.fromEntries(pair), { 'film-105': 7, 'film-106': undefined });
+
   // An unreadable ratings list must stop the run, not count as "nothing rated".
   await mock({ broken: true, ratings: [rate(100, 3)] });
   s = await job('syncNow');

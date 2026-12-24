@@ -77,7 +77,7 @@ test('one entry cannot hide two watches on consecutive days', async () => {
 test('writes the CSV Letterboxd documents', () => {
   const plays = normalizePlays([watch('Paris, "Texas"', '2026-05-01T20:00:00.000Z', 7)], 'UTC');
   assert.equal(newEntriesCsv(plays, new Map([[plays[0], 7]])), 'tmdbID,imdbID,Title,Year,WatchedDate,Rewatch,Rating10\n8,tt7,"Paris, \\"Texas\\"",2020,2026-05-01,false,7\n');
-  assert.match(newEntriesCsv(plays, new Map()), /false,\n$/);
+  assert.equal(newEntriesCsv(plays, new Map()), 'tmdbID,imdbID,Title,Year,WatchedDate,Rewatch\n8,tt7,"Paris, \\"Texas\\"",2020,2026-05-01,false\n');
   // An update is addressed by the diary entry's own date, and leaves the rewatch flag alone.
   const csv = ratingsCsv([{ play: { ...plays[0], rating: 9 }, entry: { date: '2026-05-02' } }]);
   assert.equal(csv, 'tmdbID,imdbID,Title,Year,WatchedDate,Rating10\n8,tt7,"Paris, \\"Texas\\"",2020,2026-05-02,9\n');

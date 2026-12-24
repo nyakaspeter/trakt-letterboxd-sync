@@ -159,6 +159,7 @@ export class LetterboxdSession {
     this.checkCancelled();
     await call('run', 'submitImport');
     const { saved } = await this.pollImport((s) => s.saved !== null, 'Letterboxd did not confirm the import.');
+    console.log(`Letterboxd import: ${count} sent (${csv.slice(0, csv.indexOf('\n'))}), ${ready.matched} matched, ${saved} saved${ready.error && `, message: ${ready.error.slice(0, 200)}`}`);
     return saved;
   }
 

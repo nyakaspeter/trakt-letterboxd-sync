@@ -171,7 +171,9 @@ async function push(session, { add, rate }, all, progress) {
   const sendable = fresh.filter(hasId);
   const known = new Set(diary.map((e) => e.id));
   let sent = 0;
-  for (const batch of chunk(sendable, IMPORT_CHUNK)) {
+  // Unrated films go separately, so that no row has an empty rating.
+  const batches = [sendable.filter(writes), sendable.filter((p) => !writes(p))].flatMap((list) => chunk(list, IMPORT_CHUNK));
+  for (const batch of batches) {
     progress('Adding films to Letterboxd', sent, sendable.length);
     const ratings = new Map(batch.filter(writes).map((p) => [p, p.rating]));
     const saved = await session.importCsv(newEntriesCsv(batch, ratings), batch.length, username);
@@ -183,9 +185,10 @@ async function push(session, { add, rate }, all, progress) {
       arrived.filter(writes).map((play) => ({ play, slug: plan.get(play).slug, date: play.date })), after,
     );
     record(arrived, 'synced', { ratings: confirmed });
-    record(missing, 'failed', {
-      reason: saved ? 'Letterboxd did not add this film. It may not be in its database.' : 'Letterboxd did not save the import.',
-    });
+    const reason = saved ? 'Letterboxd did not add this film. It may not be in its database.' : 'Letterboxd did not save the import.';
+    record(missing, 'failed', { reason });
+    // A later success replaces the reason in the ledger, so keep it in the log.
+    for (const p of missing) console.error(`Not added: ${p.title} (${p.year}), ${p.date}, tmdb ${p.tmdb}, imdb ${p.imdb}: ${reason}`);
     if (get('settings').cleanWatchlist) {
       const slugs = [];
       for (const play of arrived) slugs.push(await resolve(play));

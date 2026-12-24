@@ -63,6 +63,7 @@ export function importState() {
   const progress = document.querySelector('.import-progress')?.textContent.trim() ?? '';
   return {
     films: document.querySelectorAll('li.import-film').length,
+    matched: document.querySelectorAll('li.import-film input[name="shouldImportProduction"][value="true"]').length,
     // The button also looks enabled before matching starts. Pressing it then saves nothing.
     canSubmit: /^matching complete/i.test(progress) && Boolean(button) && !button.matches('.import-button-disabled, [disabled]'),
     saved: Number(progress.match(/^saved ([\d,.\s]+)/i)?.[1].replace(/\D/g, '') ?? NaN),

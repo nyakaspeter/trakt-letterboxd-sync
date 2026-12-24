@@ -131,7 +131,7 @@ if (process.argv[1]?.endsWith('server/index.js')) {
     }
     if (pathname === '/import/csv/') {
       uploaded = parseCsv(body.slice(body.indexOf('tmdbID'), body.lastIndexOf('\r\n--')));
-      return reply(html(`<ul id="import-films">${uploaded.map((r) => `<li class="import-film">${r.Title}</li>`).join('')}</ul>
+      return reply(html(`<ul id="import-films">${uploaded.map((r) => `<li class="import-film">${r.Title}<input type="hidden" name="shouldImportProduction" value="${Boolean(mock.films[r.tmdbID])}"></li>`).join('')}</ul>
         <a href="#" class="submit-matched-films">Import</a><p class="import-progress">0 titles matched from ${uploaded.length} in your file.</p>
         <script>const b=document.querySelector('.submit-matched-films'),p=document.querySelector('.import-progress');let matched=false;
         setTimeout(()=>b.classList.add('import-button-disabled'),700);
@@ -143,7 +143,7 @@ if (process.argv[1]?.endsWith('server/index.js')) {
       let saved = 0;
       for (const row of uploaded) {
         const film = mock.films[row.tmdbID];
-        if (!film) continue;
+        if (!film || row.Rating10 === '') continue; // the service must never send an empty rating
         saved++;
         let entry = mock.diary.find((e) => e.slug === film.slug && e.date === row.WatchedDate);
         if (!entry) {
