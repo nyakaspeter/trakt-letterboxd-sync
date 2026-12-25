@@ -10,6 +10,29 @@ let filter = 'changes';
 let rfb = null;
 let browserPinned = false;
 let actionError = null;
+let view = 'sync';
+let settingsFilled = false;
+const scrolls = {};
+const narrow = matchMedia('(max-width: 1023px)'); // as in style.css
+
+// ---- Views ----
+
+function showView(next) {
+  if (!narrow.matches && next === 'sync') next = 'import'; // wide screens always show the sync column
+  if (next === view) return;
+  scrolls[view] = scrollY;
+  view = next;
+  $('.shell').dataset.view = view;
+  for (const button of document.querySelectorAll('nav button')) {
+    if (button.dataset.view === view) button.ariaCurrent = 'page';
+    else button.removeAttribute('aria-current');
+  }
+  if (view === 'settings') fillSettings();
+  scrollTo(0, scrolls[view] ?? 0);
+}
+
+for (const button of document.querySelectorAll('nav button')) button.addEventListener('click', () => showView(button.dataset.view));
+narrow.addEventListener('change', () => showView(view));
 
 // ---- Talking to the service ----
 
@@ -84,7 +107,7 @@ function describeStatus() {
   }
   if (!settings.autoSync) return ['Automatic sync is off', parts.join(' ')];
   if (!parts.length) parts.push('New watches will be added by themselves.');
-  return ['Up to date', parts.join(' ')];
+  return ['Up to date', parts.join(' '), 'good'];
 }
 
 function renderStatus() {
@@ -92,6 +115,10 @@ function renderStatus() {
   $('#status-title').textContent = title;
   if ($('#status-text').textContent !== text) $('#status-text').textContent = text;
   $('#status').dataset.tone = tone ?? '';
+  // The tab a job belongs to gets a dot. Problems are always on Sync.
+  const busy = !isRunning() || offline ? null : ['preview', 'import'].includes(state.job.kind) ? 'import' : 'sync';
+  $('nav [data-view=sync]').dataset.tone = tone ?? (busy === 'sync' ? 'busy' : '');
+  $('nav [data-view=import]').dataset.tone = busy === 'import' ? 'busy' : '';
   const job = isRunning() && !offline ? state.job : null;
   const counted = job?.total > 0;
   const track = $('#track');
@@ -109,8 +136,6 @@ function renderStatus() {
 function render() {
   if (!state) return;
   const { job, trakt, letterboxd, device, attention, preview } = state;
-  // Narrow screens show accounts first only until they are set up. Decided once per visit, so nothing jumps.
-  $('.shell').dataset.first ??= isConnected() ? 'films' : 'accounts';
   const running = isRunning();
   renderStatus();
 
@@ -153,7 +178,8 @@ function render() {
   }
   drawIfChanged('preview', [preview, filter, isConnected()], renderPreview);
   renderSelection();
-  if ($('#activity-dialog').open) loadActivity();
+  loadActivity();
+  if (view === 'settings' && !settingsFilled) fillSettings(); // opened before the first state arrived
 }
 
 function toggle(dialog, open) {
@@ -261,6 +287,13 @@ function renderPreview() {
 
 const chosen = () => (state.preview?.items ?? []).filter((i) => SELECTABLE.includes(i.status) && selected.has(i.play.key));
 
+/** The button that started a job shows how far it is. */
+function progressOf(kind, verb) {
+  const { job } = state;
+  if (!isRunning() || job.kind !== kind) return null;
+  return job.total > 0 ? `${verb} ${job.done} of ${job.total}` : `${verb}…`;
+}
+
 function renderSelection() {
   for (const box of $('#rows').querySelectorAll('input')) box.checked = !box.disabled && selected.has(box.dataset.key);
   const available = (state.preview?.items ?? []).filter((i) => SELECTABLE.includes(i.status));
@@ -269,7 +302,11 @@ function renderSelection() {
   const parts = [];
   if (picked.length - ratings) parts.push(count(picked.length - ratings, 'film'));
   if (ratings) parts.push(count(ratings, 'rating'));
-  $('#import').textContent = parts.length ? `Add ${parts.join(' and ')}` : 'Add to Letterboxd';
+  const checking = progressOf('preview', 'Checking');
+  const adding = progressOf('import', 'Adding');
+  $('#check').textContent = checking ?? 'Check period';
+  $('#import').textContent = adding ?? (parts.length ? `Add ${parts.join(' and ')}` : 'Add to Letterboxd');
+  $('#import').toggleAttribute('data-busy', Boolean(adding));
   $('#import').disabled = !picked.length || isRunning();
   $('#select-all').checked = available.length > 0 && picked.length === available.length;
   $('#select-all').disabled = !available.length;
@@ -278,7 +315,7 @@ function renderSelection() {
 async function loadActivity() {
   const response = await fetch('/api/activity').catch(() => null);
   if (!response?.ok) {
-    if (!$('#recent').children.length) $('#activity-empty').textContent = 'The activity could not be loaded. Close this window and try again.';
+    if (!$('#recent').children.length) $('#activity-empty').textContent = 'The activity could not be loaded. Reload the page to try again.';
     return;
   }
   const items = await response.json();
@@ -344,11 +381,10 @@ $('#letterboxd-button').addEventListener('click', () => {
   click(disconnect ? 'disconnectLetterboxd' : 'connectLetterboxd');
 });
 
-$('#open-activity').addEventListener('click', () => {
-  $('#activity-dialog').showModal();
-  loadActivity();
+$('#open-browser').addEventListener('click', () => {
+  browserPinned = true;
+  render();
 });
-$('#activity-close').addEventListener('click', () => $('#activity-dialog').close());
 
 const isoDay = (date) => new Intl.DateTimeFormat('en-CA').format(date);
 const setPeriod = (from) => {
@@ -383,31 +419,28 @@ $('#import').addEventListener('click', () => click('importSelected', { keys: cho
 const settings = $('#settings');
 const CHECKBOXES = ['autoSync', 'syncRatings', 'replaceRatings', 'cleanWatchlist'];
 $('#zones').append(...Intl.supportedValuesOf('timeZone').map((zone) => new Option(zone, zone)));
-$('#open-settings').addEventListener('click', () => {
+function fillSettings() {
   if (!state) return;
+  settingsFilled = true;
   for (const name of CHECKBOXES) settings[name].checked = state.settings[name];
   settings.intervalMinutes.value = state.settings.intervalMinutes;
   settings.windowDays.value = state.settings.windowDays;
   settings.timeZone.value = state.settings.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   $('#settings-error').textContent = '';
-  $('#settings-dialog').showModal();
-});
-$('#settings-cancel').addEventListener('click', () => $('#settings-dialog').close());
-$('#show-browser').addEventListener('click', () => {
-  $('#settings-dialog').close();
-  browserPinned = true;
-  render();
-});
-settings.addEventListener('submit', async (event) => {
-  event.preventDefault();
+}
+
+// Every change saves by itself, one after the other so an older one never lands last.
+let saving = Promise.resolve();
+settings.addEventListener('submit', (event) => event.preventDefault());
+settings.addEventListener('change', () => {
+  if (!settings.reportValidity()) return;
   const values = Object.fromEntries(new FormData(settings));
   for (const name of CHECKBOXES) values[name] = settings[name].checked;
-  try {
-    await act('saveSettings', values);
-    $('#settings-dialog').close();
-  } catch (error) {
-    $('#settings-error').textContent = error.message;
-  }
+  saving = saving.then(() => act('saveSettings', values)).then(
+    () => { $('#settings-error').textContent = ''; },
+    (error) => { $('#settings-error').textContent = `Not saved: ${error.message}`; },
+  );
 });
 
+showView('sync');
 poll();

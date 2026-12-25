@@ -19,13 +19,14 @@ const isHandled = (play, ledger) => play.historyIds.some((id) => (
 
 function record(plays, status, { reason, ratings } = {}) {
   const ledger = get('ledger');
+  const at = Date.now(); // one time for all of them, so the activity can order it by watch date
   for (const play of plays) {
     for (const id of play.historyIds) {
       // Checking again later finds our own entry in the diary. It is still ours.
       const kept = status === 'existing' && ledger[id]?.status === 'synced' ? 'synced' : status;
       const rating = ratings?.get(play) ?? ledger[id]?.rating;
       ledger[id] = {
-        status: kept, title: play.title, year: play.year, date: play.date, at: Date.now(),
+        status: kept, title: play.title, year: play.year, date: play.date, at,
         ...(rating && { rating }),
         ...(status === 'failed' && { reason, attempts: (ledger[id]?.attempts ?? 0) + 1 }),
       };

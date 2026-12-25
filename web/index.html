@@ -1,41 +1,62 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trakt to Letterboxd</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
-<div class="shell">
-  <aside>
-    <h1>Trakt <span aria-hidden="true">→</span><span class="sr">to</span> Letterboxd</h1>
+<header>
+  <h1>Trakt <span aria-hidden="true">→</span><span class="sr">to</span> Letterboxd</h1>
+  <nav aria-label="Pages">
+    <button class="quiet" data-view="sync" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.5L4 9m0-5v5h5M4 13a8 8 0 0 0 14.5 3.5L20 15m0 5v-5h-5"/></svg>Sync</button>
+    <button class="quiet" data-view="import"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5 4.5 4.5 4.5-4.5M4 16v2.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>Import</button>
+    <button class="quiet" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h9m5 0h4M3 16.5h4m5 0h9"/><circle cx="14.5" cy="7.5" r="2.5"/><circle cx="9.5" cy="16.5" r="2.5"/></svg>Settings</button>
+  </nav>
+  <button id="open-browser" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17"/></svg><span>Browser</span></button>
+</header>
 
+<!-- Wide screens always show the left column, and the nav picks what is beside it. Narrow ones show one view at a time. -->
+<div class="shell" data-view="sync">
+  <aside>
     <!-- Everything the service reports appears here. The size is fixed, so updates never move the page. -->
-    <section id="status" aria-live="polite">
+    <section id="status" class="card" aria-live="polite">
       <h2 id="status-title">Loading</h2>
       <p id="status-text"></p>
       <div id="track" role="progressbar" aria-label="Progress"><div id="fill"></div></div>
-      <div class="status-foot"><span id="status-count"></span><button id="run"></button></div>
+      <span id="status-count"></span>
+      <button id="run"></button>
     </section>
 
-    <section class="accounts">
+    <section class="card accounts" aria-labelledby="accounts-heading">
+      <h3 id="accounts-heading">Accounts</h3>
       <div class="account"><div><b>Trakt</b><span id="trakt-name"></span></div><button id="trakt-button" class="quiet"></button></div>
       <div class="account"><div><b>Letterboxd</b><span id="letterboxd-name"></span></div><button id="letterboxd-button" class="quiet"></button></div>
     </section>
 
-    <button id="open-settings" class="quiet">Settings</button>
+    <section id="activity" class="card" aria-labelledby="activity-heading">
+      <h3 id="activity-heading">Activity</h3>
+      <div class="list" tabindex="0" aria-label="Recent activity">
+        <table>
+          <thead><tr><th>Watched</th><th>Film</th><th>Rating</th><th>Result</th></tr></thead>
+          <tbody id="recent"></tbody>
+        </table>
+        <p class="empty" id="activity-empty"></p>
+      </div>
+    </section>
   </aside>
 
   <main>
-    <section id="past" aria-label="Past watches">
-      <form id="period" class="toolbar">
-        <label>From <input type="date" name="from" required></label>
-        <label>To <input type="date" name="to" required></label>
-        <div class="group" role="group" aria-label="Quick periods">
-          <button type="button" data-days="30">30 days</button><button type="button" data-days="365">1 year</button><button type="button" data-days="all">Everything</button>
-        </div>
-        <button class="primary" id="check">Check period</button>
-      </form>
-      <div class="toolbar results">
+    <form id="period" class="card" aria-label="Period">
+      <label>From <input type="date" name="from" required></label>
+      <label>To <input type="date" name="to" required></label>
+      <div class="group" role="group" aria-label="Quick periods">
+        <button type="button" data-days="30">30 days</button><button type="button" data-days="365">1 year</button><button type="button" data-days="all">Everything</button>
+      </div>
+      <button class="primary" id="check">Check period</button>
+    </form>
+
+    <section id="past" class="card" aria-label="Past watches">
+      <div class="results">
         <div class="group" role="group" aria-label="Show">
           <button type="button" data-filter="changes" aria-pressed="true">To add <b></b></button><button type="button" data-filter="existing" aria-pressed="false">In Letterboxd <b></b></button><button type="button" data-filter="all" aria-pressed="false">All <b></b></button>
         </div>
@@ -45,13 +66,34 @@
         <table>
           <colgroup><col class="c-check"><col class="c-day"><col><col class="c-stars"><col class="c-status"></colgroup>
           <thead><tr>
-            <th><input type="checkbox" id="select-all" aria-label="Select all"></th><th>Day</th><th>Film</th><th>Rating</th><th>Status</th>
+            <th><label><input type="checkbox" id="select-all"><span class="sr">Select all</span></label></th><th>Day</th><th>Film</th><th>Rating</th><th>Status</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>
         <p class="empty" id="past-empty"></p>
       </div>
     </section>
+
+    <form id="settings" aria-label="Settings">
+      <section class="card" role="group" aria-labelledby="settings-sync">
+        <h3 id="settings-sync">Sync</h3>
+        <label class="row"><span>Sync new watches automatically</span><input type="checkbox" name="autoSync"></label>
+        <label class="row"><span>Check Trakt every</span><span class="unit"><input type="number" name="intervalMinutes" min="15" max="1440" required> min</span></label>
+        <label class="row"><span>Remove watched films from my Letterboxd watchlist<small>Each film goes once its watch is in your diary.</small></span><input type="checkbox" name="cleanWatchlist"></label>
+      </section>
+      <section class="card" role="group" aria-labelledby="settings-ratings">
+        <h3 id="settings-ratings">Ratings</h3>
+        <label class="row"><span>Bring over ratings<small>When you rate a film on Trakt, its Letterboxd entry gets the rating too.</small></span><input type="checkbox" name="syncRatings"></label>
+        <label class="row"><span>Let Trakt replace ratings I set in Letterboxd<small>Off: a rating you gave in Letterboxd always stays.</small></span><input type="checkbox" name="replaceRatings"></label>
+      </section>
+      <section class="card" role="group" aria-labelledby="settings-dates">
+        <h3 id="settings-dates">Dates</h3>
+        <label class="row"><span>Same watch if logged within<small>A film logged this close to its Trakt date is not added again.</small></span><span class="unit"><input type="number" name="windowDays" min="0" max="3" required> days</span></label>
+        <label class="row"><span>Time zone</span><input name="timeZone" list="zones" autocomplete="off" required></label>
+      </section>
+      <datalist id="zones"></datalist>
+      <p class="error" id="settings-error" role="alert"></p>
+    </form>
   </main>
 </div>
 
@@ -75,35 +117,5 @@
   </form>
 </dialog>
 
-<dialog id="activity-dialog" aria-labelledby="activity-heading">
-  <div class="dialog-head">
-    <div><h2 id="activity-heading">Activity</h2><p>Every film this service added, rated or found already logged, latest first.</p></div>
-    <button id="activity-close">Close</button>
-  </div>
-  <div class="list" tabindex="0" aria-label="Recent activity">
-    <table>
-      <colgroup><col class="c-date"><col><col class="c-stars"><col class="c-status"></colgroup>
-      <thead><tr><th>Watched</th><th>Film</th><th>Rating</th><th>Result</th></tr></thead>
-      <tbody id="recent"></tbody>
-    </table>
-    <p class="empty" id="activity-empty"></p>
-  </div>
-</dialog>
-
-<dialog id="settings-dialog" aria-labelledby="settings-heading">
-  <form id="settings">
-    <h2 id="settings-heading">Settings</h2>
-    <label class="check"><input type="checkbox" name="autoSync"><span>Sync new watches automatically</span></label>
-    <label class="field">Check Trakt every <span><input type="number" name="intervalMinutes" min="15" max="1440" required> minutes</span></label>
-    <label class="check"><input type="checkbox" name="syncRatings"><span>Bring over ratings<small>When you rate a film on Trakt, its Letterboxd entry gets the rating too.</small></span></label>
-    <label class="check"><input type="checkbox" name="replaceRatings"><span>Let Trakt replace ratings I set in Letterboxd<small>Off: a rating you gave in Letterboxd always stays.</small></span></label>
-    <label class="check"><input type="checkbox" name="cleanWatchlist"><span>Remove watched films from my Letterboxd watchlist<small>Each film goes once its watch is in your diary.</small></span></label>
-    <label class="field">Same watch if logged within <span><input type="number" name="windowDays" min="0" max="3" required> days</span></label>
-    <label class="field">Time zone <input name="timeZone" list="zones" autocomplete="off" required></label>
-    <datalist id="zones"></datalist>
-    <p class="error" id="settings-error" role="alert"></p>
-    <div class="actions"><div class="links"><button type="button" id="show-browser" class="quiet">Open browser view</button><button type="button" id="open-activity" class="quiet">View activity</button></div><button type="button" id="settings-cancel">Cancel</button><button class="primary">Save</button></div>
-  </form>
-</dialog>
 <script type="module" src="/app.js"></script>
 </html>
